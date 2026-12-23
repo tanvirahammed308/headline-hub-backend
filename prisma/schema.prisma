@@ -1,15 +1,121 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "mongodb"
   url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+  USER
+}
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  name             String
+  email            String    @unique
+  password         String
+  avatar           String?
+  role             UserRole  @default(USER)
+  refreshTokenHash String?
+  isActive         Boolean   @default(true)
+
+  news             News[]
+  comments         Comment[]
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model Category {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  image       String?
+
+  news        News[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Tag {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  name      String     @unique
+  slug      String     @unique
+
+  news      NewsTag[]
+
+  createdAt DateTime   @default(now())
+}
+
+model News {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  slug        String      @unique
+  excerpt     String?
+  content     String
+  thumbnail   String?
+  imagePublicId String?
+
+  status      NewsStatus  @default(DRAFT)
+  isFeatured  Boolean     @default(false)
+  views       Int         @default(0)
+
+  authorId    String      @db.ObjectId
+  categoryId  String      @db.ObjectId
+
+  author      User        @relation(fields: [authorId], references: [id])
+  category    Category    @relation(fields: [categoryId], references: [id])
+
+  tags        NewsTag[]
+  comments    Comment[]
+
+  publishedAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([authorId])
+}
+
+model NewsTag {
+  id      String @id @default(auto()) @map("_id") @db.ObjectId
+  newsId  String @db.ObjectId
+  tagId   String @db.ObjectId
+
+  news    News   @relation(fields: [newsId], references: [id])
+  tag     Tag    @relation(fields: [tagId], references: [id])
+
+  @@unique([newsId, tagId])
+}
+
+model Comment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  content   String
+  isApproved Boolean @default(false)
+
+  userId    String   @db.ObjectId
+  newsId    String   @db.ObjectId
+
+  user      User     @relation(fields: [userId], references: [id])
+  news      News     @relation(fields: [newsId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([newsId])
+  @@index([userId])
 }
